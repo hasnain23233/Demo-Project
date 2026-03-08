@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>GraphIQ — Graph Intelligence Platform</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      fontFamily: {
+        display: ['Syne','sans-serif'],
+        body: ['DM Sans','sans-serif'],
+      },
+      colors: {
+        brand: {
+          blue:   '#4f8dff',
+          cyan:   '#00e5ff',
+          purple: '#9b5de5',
+          violet: '#c77dff',
+          dark:   '#050810',
+        }
+      },
+      animation: {
+        'float':     'float 6s ease-in-out infinite',
+        'float2':    'float2 8s ease-in-out infinite',
+        'glow-pulse':'glowPulse 3s ease-in-out infinite',
+        'spin-slow':  'spin 18s linear infinite',
+        'badge-blink':'badgeBlink 2s ease-in-out infinite',
+        'slide-up':  'slideUp 0.8s cubic-bezier(.22,1,.36,1) both',
+        'fade-in':   'fadeIn 1s ease both',
+        'scan-line': 'scanLine 4s linear infinite',
+        'orbit':     'orbit 10s linear infinite',
+        'orbit2':    'orbit2 14s linear infinite',
+        'orbit3':    'orbit3 20s linear infinite',
+        'counter':   'counter 2s ease both',
+        'shimmer':   'shimmer 2.5s linear infinite',
+        'warp':      'warp 8s ease-in-out infinite',
+      },
+      keyframes: {
+        float:      { '0%,100%':{ transform:'translateY(0px)' }, '50%':{ transform:'translateY(-18px)' } },
+        float2:     { '0%,100%':{ transform:'translateY(0px) rotate(0deg)' }, '50%':{ transform:'translateY(-12px) rotate(3deg)' } },
+        glowPulse:  { '0%,100%':{ boxShadow:'0 0 20px rgba(79,141,255,.4),0 0 40px rgba(79,141,255,.15)' }, '50%':{ boxShadow:'0 0 40px rgba(79,141,255,.7),0 0 80px rgba(79,141,255,.3)' } },
+        badgeBlink: { '0%,100%':{ opacity:'1' }, '50%':{ opacity:'.4' } },
+        slideUp:    { from:{ opacity:'0', transform:'translateY(40px)' }, to:{ opacity:'1', transform:'translateY(0)' } },
+        fadeIn:     { from:{ opacity:'0' }, to:{ opacity:'1' } },
+        scanLine:   { '0%':{ top:'-10%' }, '100%':{ top:'110%' } },
+        orbit:      { '0%':{ transform:'rotate(0deg) translateX(90px) rotate(0deg)' }, '100%':{ transform:'rotate(360deg) translateX(90px) rotate(-360deg)' } },
+        orbit2:     { '0%':{ transform:'rotate(0deg) translateX(130px) rotate(0deg)' }, '100%':{ transform:'rotate(-360deg) translateX(130px) rotate(360deg)' } },
+        orbit3:     { '0%':{ transform:'rotate(45deg) translateX(170px) rotate(-45deg)' }, '100%':{ transform:'rotate(405deg) translateX(170px) rotate(-405deg)' } },
+        shimmer:    { '0%':{ backgroundPosition:'-200% 0' }, '100%':{ backgroundPosition:'200% 0' } },
+        warp:       { '0%,100%':{ borderRadius:'60% 40% 30% 70%/60% 30% 70% 40%' }, '25%':{ borderRadius:'30% 60% 70% 40%/50% 60% 30% 60%' }, '50%':{ borderRadius:'50% 60% 30% 40%/40% 70% 60% 50%' }, '75%':{ borderRadius:'40% 30% 60% 70%/70% 40% 50% 30%' } },
+      }
+    }
+  }
+}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{font-family:'DM Sans',sans-serif;background:#050810;color:#e8eaf6;overflow-x:hidden;cursor:none}
+
+  /* Custom cursor */
+  #cursor{position:fixed;width:10px;height:10px;border-radius:50%;background:#4f8dff;pointer-events:none;z-index:9999;transform:translate(-50%,-50%);transition:transform .1s;mix-blend-mode:screen;box-shadow:0 0 12px #4f8dff}
+  #cursor-ring{position:fixed;width:36px;height:36px;border-radius:50%;border:1.5px solid rgba(79,141,255,.5);pointer-events:none;z-index:9998;transform:translate(-50%,-50%);transition:transform .18s,width .2s,height .2s}
+  body:has(.btn-primary:hover) #cursor-ring,body:has(.feature-card:hover) #cursor-ring{width:60px;height:60px;border-color:rgba(79,141,255,.8)}
+
+  /* Canvas fills */
+  #hero-canvas{position:absolute;inset:0;width:100%;height:100%;z-index:0}
+  #torus-canvas{width:100%;height:100%}
+  #morph-canvas{width:100%;height:100%}
+  #particle-canvas{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+
+  /* Glassmorphism */
+  .glass{background:rgba(255,255,255,.04);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid rgba(120,160,255,.15)}
+  .glass-strong{background:rgba(8,12,28,.7);backdrop-filter:blur(28px);-webkit-backdrop-filter:blur(28px);border:1px solid rgba(120,160,255,.18)}
+
+  /* Gradient text */
+  .grad-text{background:linear-gradient(135deg,#00e5ff 0%,#4f8dff 40%,#c77dff 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+  .grad-text-2{background:linear-gradient(135deg,#4f8dff,#9b5de5);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+
+  /* Scan line effect */
+  .scan-container{position:relative;overflow:hidden}
+  .scan-container::after{content:'';position:absolute;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,rgba(79,141,255,.6),transparent);animation:scanLine 4s linear infinite;pointer-events:none;z-index:5}
+
+  /* Grid bg */
+  .grid-bg{background-image:linear-gradient(rgba(79,141,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(79,141,255,.05) 1px,transparent 1px);background-size:50px 50px}
+
+  /* Feature card 3D tilt */
+  .tilt-card{transform-style:preserve-3d;transition:transform .05s linear,box-shadow .3s}
+  .tilt-card .card-inner{transform:translateZ(20px)}
+  .tilt-card .card-glow{position:absolute;inset:0;border-radius:inherit;opacity:0;transition:opacity .3s;pointer-events:none}
+  .tilt-card:hover .card-glow{opacity:1}
+
+  /* Shimmer button */
+  .btn-shimmer{background:linear-gradient(90deg,#4f8dff,#9b5de5,#00e5ff,#9b5de5,#4f8dff);background-size:300% 100%;animation:shimmer 2.5s linear infinite}
+
+  /* Number counter */
+  .counter-num{font-variant-numeric:tabular-nums}
+
+  /* Reveal */
+  .reveal{opacity:0;transform:translateY(36px);transition:opacity .8s cubic-bezier(.22,1,.36,1),transform .8s cubic-bezier(.22,1,.36,1)}
+  .reveal.in{opacity:1;transform:translateY(0)}
+
+  /* Orbit rings */
+  .orbit-ring{position:absolute;border-radius:50%;border:1px solid rgba(79,141,255,.15)}
+
+  /* Ticker */
+  .ticker-wrap{overflow:hidden;white-space:nowrap}
+  .ticker-inner{display:inline-flex;animation:tickerMove 25s linear infinite}
+  @keyframes tickerMove{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
+
+  /* Noise texture overlay */
+  body::before{content:'';position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='.03'/%3E%3C/svg%3E");pointer-events:none;z-index:1000;opacity:.4}
+
+  /* Scrollbar */
+  ::-webkit-scrollbar{width:4px}
+  ::-webkit-scrollbar-track{background:#050810}
+  ::-webkit-scrollbar-thumb{background:linear-gradient(#4f8dff,#9b5de5);border-radius:2px}
+
+  /* 3D perspective containers */
+  .perspective-1000{perspective:1000px}
+  .perspective-2000{perspective:2000px}
+
+  /* Holographic card */
+  .holo-card{background:linear-gradient(135deg,rgba(79,141,255,.06) 0%,rgba(155,93,229,.06) 50%,rgba(0,229,255,.06) 100%);position:relative;overflow:hidden}
+  .holo-card::before{content:'';position:absolute;inset:-50%;background:conic-gradient(from 0deg,transparent 0deg,rgba(79,141,255,.08) 60deg,rgba(155,93,229,.08) 120deg,rgba(0,229,255,.06) 180deg,transparent 240deg);animation:spin 8s linear infinite;pointer-events:none}
+
+  /* Floating metric cards */
+  .metric-card{animation:float 5s ease-in-out infinite}
+  .metric-card:nth-child(2){animation-delay:1.5s}
+  .metric-card:nth-child(3){animation-delay:3s}
+</style>
+</head>
+<body>
+
+<!-- Custom cursor -->
+<div id="cursor"></div>
+<div id="cursor-ring"></div>
+
+<!-- ── NAVBAR ─────────────────────────────────────────────────────────── -->
+<nav class="fixed top-0 left-0 right-0 z-50 glass-strong">
+  <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+    <div class="font-display font-black text-2xl tracking-tight">
+      <span class="grad-text">Graph</span><span class="text-white/50 font-light">IQ</span>
+    </div>
+    <ul class="hidden lg:flex items-center gap-10">
+      <li><a href="#features" class="text-white/50 hover:text-white text-sm font-medium tracking-wide transition-colors duration-200">Features</a></li>
+      <li><a href="#visualizer" class="text-white/50 hover:text-white text-sm font-medium tracking-wide transition-colors duration-200">Platform</a></li>
+      <li><a href="#how" class="text-white/50 hover:text-white text-sm font-medium tracking-wide transition-colors duration-200">How It Works</a></li>
+      <li><a href="#about" class="text-white/50 hover:text-white text-sm font-medium tracking-wide transition-colors duration-200">About</a></li>
+    </ul>
+    <div class="flex items-center gap-3">
+      <button class="hidden sm:block text-sm text-white/60 hover:text-white px-4 py-2 transition-colors duration-200">Sign In</button>
+      <button class="btn-primary btn-shimmer text-white font-semibold text-sm px-5 py-2.5 rounded-xl shadow-lg shadow-blue-500/20 transition-all duration-200 hover:scale-105 hover:shadow-blue-500/40">
+        Request Demo
+      </button>
+    </div>
+  </div>
+</nav>
+
+<!-- ── TICKER BAND ─────────────────────────────────────────────────────── -->
+<div class="fixed top-[73px] left-0 right-0 z-40 py-2 border-b border-white/5 overflow-hidden" style="background:rgba(5,8,16,.9)">
+  <div class="ticker-wrap">
+    <div class="ticker-inner gap-12 text-xs text-white/30 font-mono tracking-widest uppercase">
+      <span class="px-8">⬡ Graph Neural Networks</span>
+      <span class="px-8 text-brand-cyan">● Real-Time Streaming Active</span>
+      <span class="px-8">⬡ AML Detection Engine v4.2</span>
+      <span class="px-8 text-brand-blue">● 10B+ Edges Processed Today</span>
+      <span class="px-8">⬡ Fraud Score API Live</span>
+      <span class="px-8 text-brand-violet">● 340 Enterprise Clients</span>
+      <span class="px-8">⬡ Graph Neural Networks</span>
+      <span class="px-8 text-brand-cyan">● Real-Time Streaming Active</span>
+      <span class="px-8">⬡ AML Detection Engine v4.2</span>
+      <span class="px-8 text-brand-blue">● 10B+ Edges Processed Today</span>
+      <span class="px-8">⬡ Fraud Score API Live</span>
+      <span class="px-8 text-brand-violet">● 340 Enterprise Clients</span>
+    </div>
+  </div>
+</div>
+
+<!-- ── HERO ──────────────────────────────────────────────────────────── -->
+<section id="hero" class="relative min-h-screen flex flex-col items-center justify-center overflow-hidden pt-28">
+  <!-- Background canvas (node graph) -->
+  <canvas id="hero-canvas"></canvas>
+
+  <!-- Grid bg -->
+  <div class="absolute inset-0 grid-bg opacity-50 z-[1]"></div>
+
+  <!-- Radial gradient orbs -->
+  <div class="absolute top-[-10%] right-[-5%] w-[700px] h-[700px] rounded-full z-[1]" style="background:radial-gradient(circle,rgba(79,141,255,.14),transparent 65%);animation:float 12s ease-in-out infinite"></div>
+  <div class="absolute bottom-[-10%] left-[-5%] w-[600px] h-[600px] rounded-full z-[1]" style="background:radial-gradient(circle,rgba(155,93,229,.12),transparent 65%);animation:float2 15s ease-in-out infinite"></div>
+  <div class="absolute top-[30%] left-[20%] w-[400px] h-[400px] rounded-full z-[1]" style="background:radial-gradient(circle,rgba(0,229,255,.06),transparent 65%);animation:float 18s ease-in-out infinite reverse"></div>
+
+  <!-- Orbit rings decoration -->
+  <div class="absolute right-[10%] top-[20%] w-[360px] h-[360px] z-[2] hidden xl:block" style="transform:perspective(600px) rotateX(70deg) rotateZ(20deg)">
+    <div class="orbit-ring absolute inset-0" style="border-color:rgba(79,141,255,.25)"></div>
+    <div class="orbit-ring absolute inset-[30px]" style="border-color:rgba(155,93,229,.2)"></div>
+    <div class="orbit-ring absolute inset-[60px]" style="border-color:rgba(0,229,255,.15)"></div>
+    <div class="absolute w-3 h-3 rounded-full bg-brand-blue shadow-lg" style="box-shadow:0 0 16px #4f8dff;animation:orbit 8s linear infinite;top:50%;left:50%;transform-origin:0 0"></div>
+    <div class="absolute w-2 h-2 rounded-full bg-brand-violet shadow-lg" style="box-shadow:0 0 12px #c77dff;animation:orbit2 12s linear infinite;top:50%;left:50%;transform-origin:0 0"></div>
+    <div class="absolute w-2 h-2 rounded-full bg-brand-cyan shadow-lg" style="box-shadow:0 0 12px #00e5ff;animation:orbit3 18s linear infinite;top:50%;left:50%;transform-origin:0 0"></div>
+  </div>
+
+  <!-- Hero content -->
+  <div class="relative z-10 text-center px-6 max-w-4xl mx-auto">
+    <div class="inline-flex items-center gap-2.5 px-4 py-2 rounded-full glass border border-brand-cyan/25 text-xs font-semibold tracking-widest uppercase text-brand-cyan mb-8 animate-slide-up" style="animation-delay:.1s">
+      <span class="w-2 h-2 rounded-full bg-brand-cyan animate-badge-blink shadow-sm" style="box-shadow:0 0 8px #00e5ff"></span>
+      Now in Public Beta — Graph Intelligence Platform
+    </div>
+
+    <h1 class="font-display font-black text-5xl md:text-7xl lg:text-8xl leading-[1.05] tracking-[-3px] mb-6 animate-slide-up" style="animation-delay:.2s">
+      Graph Intelligence<br/>
+      <span class="grad-text">for Next-Gen</span><br/>
+      Fintech Analytics
+    </h1>
+
+    <p class="text-white/50 text-lg md:text-xl font-light leading-relaxed max-w-2xl mx-auto mb-10 animate-slide-up" style="animation-delay:.35s">
+      Unlock hidden patterns in financial networks. GraphIQ maps complex data relationships in real time — turning raw transactions into actionable intelligence your rivals can't see.
+    </p>
+
+    <div class="flex flex-wrap items-center justify-center gap-4 animate-slide-up" style="animation-delay:.5s">
+      <button class="btn-primary btn-shimmer text-white font-bold text-base px-9 py-4 rounded-2xl transition-all duration-300 hover:scale-105 hover:-translate-y-1 relative overflow-hidden group" style="box-shadow:0 0 50px rgba(79,141,255,.4)">
+        <span class="relative z-10">🚀 Request Demo</span>
+        <div class="absolute inset-0 bg-white/10 opacity-0 group-hover:opacity-100 transition-opacity rounded-2xl"></div>
+      </button>
+      <button class="glass text-white font-medium text-base px-8 py-4 rounded-2xl hover:border-brand-blue/40 hover:bg-brand-blue/5 transition-all duration-300 hover:-translate-y-1">
+        Watch 3-min Video ▶
+      </button>
+    </div>
+
+    <!-- Trust logos -->
+    <div class="flex items-center justify-center gap-3 mt-12 animate-slide-up" style="animation-delay:.65s">
+      <span class="text-white/25 text-xs font-medium tracking-widest uppercase">Trusted by</span>
+      <div class="flex items-center gap-6 opacity-30">
+        <span class="font-display font-bold text-sm">JPMORGAN</span>
+        <span class="w-1 h-1 rounded-full bg-white/30"></span>
+        <span class="font-display font-bold text-sm">GOLDMAN</span>
+        <span class="w-1 h-1 rounded-full bg-white/30"></span>
+        <span class="font-display font-bold text-sm">CITI</span>
+        <span class="w-1 h-1 rounded-full bg-white/30"></span>
+        <span class="font-display font-bold text-sm">BARCLAYS</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating metric cards -->
+  <div class="absolute left-[4%] top-[30%] z-10 hidden xl:block metric-card">
+    <div class="glass rounded-2xl px-5 py-4 min-w-[160px]" style="box-shadow:0 8px 32px rgba(79,141,255,.15)">
+      <div class="text-xs text-white/40 mb-1 font-mono">FRAUD BLOCKED</div>
+      <div class="font-display font-bold text-2xl text-brand-cyan">$2.4B</div>
+      <div class="text-xs text-green-400 mt-1">↑ 34% this month</div>
+    </div>
+  </div>
+
+  <div class="absolute right-[4%] bottom-[28%] z-10 hidden xl:block metric-card" style="animation-delay:2s">
+    <div class="glass rounded-2xl px-5 py-4 min-w-[160px]" style="box-shadow:0 8px 32px rgba(155,93,229,.15)">
+      <div class="text-xs text-white/40 mb-1 font-mono">GRAPH QUERIES/S</div>
+      <div class="font-display font-bold text-2xl text-brand-violet">1.2M</div>
+      <div class="text-xs text-green-400 mt-1">↑ 0.8ms latency</div>
+    </div>
+  </div>
+
+  <!-- Scroll hint -->
+  <div class="absolute bottom-8 left-1/2 -translate-x-1/2 z-10 flex flex-col items-center gap-2 animate-slide-up" style="animation-delay:.9s">
+    <span class="text-white/25 text-[10px] tracking-[0.2em] uppercase font-medium">Scroll to Explore</span>
+    <div class="w-px h-12 bg-gradient-to-b from-white/20 to-transparent animate-scan-line" style="animation:scanLine 2s ease-in-out infinite"></div>
+  </div>
+</section>
+
+<!-- ── STATS BAR ──────────────────────────────────────────────────────── -->
+<div class="relative z-10 max-w-6xl mx-auto px-6 -mt-16 reveal">
+  <div class="glass rounded-3xl overflow-hidden">
+    <div class="grid grid-cols-2 md:grid-cols-4 divide-x divide-white/5 divide-y md:divide-y-0">
+      <div class="px-8 py-7 text-center hover:bg-brand-blue/5 transition-colors group">
+        <div class="font-display font-bold text-4xl grad-text counter-num" data-target="10">0</div>
+        <div class="text-white/40 text-sm mt-1 font-medium">Billion+ Edges/Day</div>
+      </div>
+      <div class="px-8 py-7 text-center hover:bg-brand-blue/5 transition-colors">
+        <div class="font-display font-bold text-4xl" style="color:#00e5ff">0.8<span class="text-xl text-white/50">ms</span></div>
+        <div class="text-white/40 text-sm mt-1 font-medium">Query Latency</div>
+      </div>
+      <div class="px-8 py-7 text-center hover:bg-brand-blue/5 transition-colors">
+        <div class="font-display font-bold text-4xl" style="color:#c77dff">99.97<span class="text-xl text-white/50">%</span></div>
+        <div class="text-white/40 text-sm mt-1 font-medium">Platform Uptime</div>
+      </div>
+      <div class="px-8 py-7 text-center hover:bg-brand-blue/5 transition-colors">
+        <div class="font-display font-bold text-4xl grad-text-2 counter-num" data-target="340">0</div>
+        <div class="text-white/40 text-sm mt-1 font-medium">Enterprise Clients</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── 3D TORUS VISUALIZER SECTION ──────────────────────────────────── -->
+<section id="visualizer" class="relative py-32 px-6 overflow-hidden">
+  <canvas id="particle-canvas"></canvas>
+  <div class="relative z-10 max-w-7xl mx-auto grid lg:grid-cols-2 gap-16 items-center">
+    <!-- 3D Torus Canvas -->
+    <div class="reveal order-2 lg:order-1">
+      <div class="relative rounded-3xl overflow-hidden glass scan-container" style="height:480px;box-shadow:0 0 80px rgba(79,141,255,.15),inset 0 0 60px rgba(79,141,255,.05)">
+        <canvas id="torus-canvas"></canvas>
+        <!-- HUD overlays -->
+        <div class="absolute top-4 left-4 z-10">
+          <div class="glass rounded-xl px-3 py-2 text-xs font-mono">
+            <span class="text-brand-cyan">●</span> <span class="text-white/60">GRAPH ENGINE</span> <span class="text-brand-cyan ml-2">LIVE</span>
+          </div>
+        </div>
+        <div class="absolute bottom-4 right-4 z-10">
+          <div class="glass rounded-xl px-3 py-2 text-xs font-mono text-white/40">
+            NODES: <span class="text-brand-blue">12,847</span> | EDGES: <span class="text-brand-violet">89,234</span>
+          </div>
+        </div>
+        <div class="absolute top-4 right-4 z-10">
+          <div class="w-2 h-2 rounded-full bg-brand-cyan animate-badge-blink" style="box-shadow:0 0 8px #00e5ff"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Text content -->
+    <div class="reveal order-1 lg:order-2" style="transition-delay:.15s">
+      <div class="flex items-center gap-3 mb-5">
+        <div class="w-6 h-px bg-brand-cyan"></div>
+        <span class="text-brand-cyan text-xs font-bold tracking-widest uppercase">Core Engine</span>
+      </div>
+      <h2 class="font-display font-black text-4xl lg:text-5xl leading-tight tracking-tight mb-6">
+        The World's Most<br/><span class="grad-text">Advanced Graph</span><br/>Intelligence Engine
+      </h2>
+      <p class="text-white/50 text-base leading-relaxed mb-8 font-light">
+        Our proprietary graph engine processes billions of financial relationships simultaneously, finding patterns invisible to conventional analytics. Real-time traversal across your entire financial network — at sub-millisecond speeds.
+      </p>
+      <div class="space-y-4">
+        <div class="flex items-center gap-4 glass rounded-2xl px-5 py-4 hover:border-brand-blue/30 transition-all hover:-translate-x-1 duration-300">
+          <div class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style="background:rgba(79,141,255,.15)">⚡</div>
+          <div>
+            <div class="font-semibold text-sm">Distributed Graph Processing</div>
+            <div class="text-white/40 text-xs mt-0.5">Horizontal scaling across 1000+ nodes</div>
+          </div>
+          <div class="ml-auto text-brand-cyan text-xs font-mono">v4.2</div>
+        </div>
+        <div class="flex items-center gap-4 glass rounded-2xl px-5 py-4 hover:border-brand-purple/30 transition-all hover:-translate-x-1 duration-300" style="transition-delay:.05s">
+          <div class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style="background:rgba(155,93,229,.15)">🧠</div>
+          <div>
+            <div class="font-semibold text-sm">Graph Neural Network Inference</div>
+            <div class="text-white/40 text-xs mt-0.5">GNN models trained on financial topologies</div>
+          </div>
+          <div class="ml-auto text-brand-violet text-xs font-mono">GNN</div>
+        </div>
+        <div class="flex items-center gap-4 glass rounded-2xl px-5 py-4 hover:border-brand-cyan/30 transition-all hover:-translate-x-1 duration-300" style="transition-delay:.1s">
+          <div class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style="background:rgba(0,229,255,.1)">🔒</div>
+          <div>
+            <div class="font-semibold text-sm">Zero-Knowledge Proofs</div>
+            <div class="text-white/40 text-xs mt-0.5">Privacy-preserving analytics on sensitive data</div>
+          </div>
+          <div class="ml-auto text-brand-cyan text-xs font-mono">ZKP</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── FEATURES ────────────────────────────────────────────────────────── -->
+<section id="features" class="py-24 px-6 max-w-7xl mx-auto">
+  <div class="text-center mb-16 reveal">
+    <div class="inline-flex items-center gap-2 text-xs font-bold tracking-widest uppercase text-brand-cyan mb-4">
+      <span class="w-4 h-px bg-brand-cyan"></span>Core Capabilities<span class="w-4 h-px bg-brand-cyan"></span>
+    </div>
+    <h2 class="font-display font-black text-4xl lg:text-5xl tracking-tight leading-tight">
+      Powered by Intelligence.<br/><span class="grad-text">Built for Scale.</span>
+    </h2>
+  </div>
+
+  <div class="grid md:grid-cols-3 gap-6 perspective-1000">
+
+    <!-- Card 1 – Graph Intelligence -->
+    <div class="tilt-card feature-card glass rounded-3xl p-8 relative overflow-hidden cursor-none reveal" style="transition-delay:.05s" data-color="79,141,255">
+      <div class="card-glow rounded-3xl" style="background:radial-gradient(ellipse 100% 80% at 50% -10%,rgba(79,141,255,.18),transparent)"></div>
+      <div class="card-inner relative z-10">
+        <div class="w-14 h-14 rounded-2xl flex items-center justify-center text-2xl mb-6" style="background:rgba(79,141,255,.12);border:1px solid rgba(79,141,255,.25)">🕸️</div>
+        <h3 class="font-display font-bold text-xl mb-3">Graph Intelligence</h3>
+        <p class="text-white/45 text-sm leading-relaxed mb-6 font-light">Model complex financial relationships as dynamic knowledge graphs. Detect fraud rings, map counterparty exposure, and trace capital flows across billions of connected entities.</p>
+        <div class="flex flex-wrap gap-2 mb-6">
+          <span class="text-xs px-3 py-1 rounded-full" style="background:rgba(79,141,255,.1);border:1px solid rgba(79,141,255,.2);color:#4f8dff">Fraud Detection</span>
+          <span class="text-xs px-3 py-1 rounded-full" style="background:rgba(79,141,255,.1);border:1px solid rgba(79,141,255,.2);color:#4f8dff">AML</span>
+          <span class="text-xs px-3 py-1 rounded-full" style="background:rgba(79,141,255,.1);border:1px solid rgba(79,141,255,.2);color:#4f8dff">KYC</span>
+        </div>
+        <a class="flex items-center gap-2 text-brand-blue text-sm font-semibold group-hover:gap-3 transition-all" href="#">Learn more <span class="transition-transform group-hover:translate-x-1">→</span></a>
+      </div>
+    </div>
+
+    <!-- Card 2 – Real-Time Analytics (tall / featured) -->
+    <div class="tilt-card feature-card glass rounded-3xl p-8 relative overflow-hidden cursor-none reveal md:row-span-1" style="transition-delay:.15s;background:rgba(0,229,255,.03)" data-color="0,229,255">
+      <div class="card-glow rounded-3xl" style="background:radial-gradient(ellipse 100% 80% at 50% -10%,rgba(0,229,255,.15),transparent)"></div>
+      <div class="card-inner relative z-10">
+        <!-- Mini live chart -->
+        <div class="w-full h-20 mb-6 rounded-xl overflow-hidden relative" style="background:rgba(0,229,255,.05);border:1px solid rgba(0,229,255,.1)">
+          <canvas id="mini-chart" class="w-full h-full"></canvas>
+          <div class="absolute top-2 right-2 text-[10px] font-mono text-brand-cyan opacity-70">LIVE</div>
+        </div>
+        <div class="w-14 h-14 rounded-2xl flex items-center justify-center text-2xl mb-6" style="background:rgba(0,229,255,.1);border:1px solid rgba(0,229,255,.2)">⚡</div>
+        <h3 class="font-display font-bold text-xl mb-3">Real-Time Analytics</h3>
+        <p class="text-white/45 text-sm leading-relaxed mb-6 font-light">Stream processing pipelines ingest market data, on-chain transactions, and behavioral signals simultaneously. Every insight computed live — zero latency between event and decision.</p>
+        <div class="grid grid-cols-2 gap-3 mb-6">
+          <div class="rounded-xl p-3 text-center" style="background:rgba(0,229,255,.07);border:1px solid rgba(0,229,255,.1)">
+            <div class="font-display font-bold text-lg text-brand-cyan">0.8ms</div>
+            <div class="text-white/40 text-[10px] mt-0.5">P99 Latency</div>
+          </div>
+          <div class="rounded-xl p-3 text-center" style="background:rgba(0,229,255,.07);border:1px solid rgba(0,229,255,.1)">
+            <div class="font-display font-bold text-lg text-brand-cyan">10B+</div>
+            <div class="text-white/40 text-[10px] mt-0.5">Events / Day</div>
+          </div>
+        </div>
+        <a class="flex items-center gap-2 text-brand-cyan text-sm font-semibold" href="#">Learn more →</a>
+      </div>
+    </div>
+
+    <!-- Card 3 – AI Insights -->
+    <div class="tilt-card feature-card glass rounded-3xl p-8 relative overflow-hidden cursor-none reveal" style="transition-delay:.25s" data-color="155,93,229">
+      <div class="card-glow rounded-3xl" style="background:radial-gradient(ellipse 100% 80% at 50% -10%,rgba(155,93,229,.18),transparent)"></div>
+      <div class="card-inner relative z-10">
+        <div class="w-14 h-14 rounded-2xl flex items-center justify-center text-2xl mb-6" style="background:rgba(155,93,229,.12);border:1px solid rgba(155,93,229,.25)">🤖</div>
+        <h3 class="font-display font-bold text-xl mb-3">AI-Powered Insights</h3>
+        <p class="text-white/45 text-sm leading-relaxed mb-6 font-light">Large-scale graph neural networks trained on financial topologies surface anomalies, predict risk cascades, and generate natural language summaries of complex network behavior.</p>
+        <!-- AI confidence meter -->
+        <div class="mb-6 space-y-3">
+          <div>
+            <div class="flex justify-between text-xs mb-1.5"><span class="text-white/40">Fraud Confidence</span><span class="text-brand-violet">94.2%</span></div>
+            <div class="h-1.5 rounded-full overflow-hidden" style="background:rgba(155,93,229,.15)"><div class="h-full rounded-full" style="width:94.2%;background:linear-gradient(90deg,#9b5de5,#c77dff);box-shadow:0 0 8px rgba(155,93,229,.6)"></div></div>
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1.5"><span class="text-white/40">Risk Score Accuracy</span><span class="text-brand-violet">97.8%</span></div>
+            <div class="h-1.5 rounded-full overflow-hidden" style="background:rgba(155,93,229,.15)"><div class="h-full rounded-full" style="width:97.8%;background:linear-gradient(90deg,#9b5de5,#c77dff);box-shadow:0 0 8px rgba(155,93,229,.6)"></div></div>
+          </div>
+        </div>
+        <a class="flex items-center gap-2 text-brand-violet text-sm font-semibold" href="#">Learn more →</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── 3D MORPH + HOW IT WORKS ─────────────────────────────────────────── -->
+<section id="how" class="py-24 px-6 max-w-7xl mx-auto">
+  <div class="text-center mb-16 reveal">
+    <div class="inline-flex items-center gap-2 text-xs font-bold tracking-widest uppercase text-brand-cyan mb-4">
+      <span class="w-4 h-px bg-brand-cyan"></span>Process<span class="w-4 h-px bg-brand-cyan"></span>
+    </div>
+    <h2 class="font-display font-black text-4xl lg:text-5xl tracking-tight">From Raw Data to<br/><span class="grad-text">Graph Intelligence</span></h2>
+  </div>
+
+  <div class="grid lg:grid-cols-2 gap-16 items-center">
+    <!-- Steps -->
+    <div class="space-y-6">
+      <div class="flex gap-5 items-start reveal group" style="transition-delay:.05s">
+        <div class="w-12 h-12 rounded-2xl flex items-center justify-center font-display font-bold text-brand-blue flex-shrink-0 glass group-hover:bg-brand-blue/10 transition-colors" style="border-color:rgba(79,141,255,.3)">01</div>
+        <div>
+          <h3 class="font-display font-bold text-lg mb-1.5">Ingest Any Source</h3>
+          <p class="text-white/40 text-sm leading-relaxed">Connect APIs, databases, message queues, and blockchain nodes — with native connectors and zero-ETL ingestion pipelines.</p>
+        </div>
+      </div>
+      <div class="flex gap-5 items-start reveal group" style="transition-delay:.12s">
+        <div class="w-12 h-12 rounded-2xl flex items-center justify-center font-display font-bold text-brand-cyan flex-shrink-0 glass group-hover:bg-brand-cyan/10 transition-colors" style="border-color:rgba(0,229,255,.3)">02</div>
+        <div>
+          <h3 class="font-display font-bold text-lg mb-1.5">Model as Knowledge Graph</h3>
+          <p class="text-white/40 text-sm leading-relaxed">Automatically construct property graphs representing entities, relationships, and temporal dynamics at any scale.</p>
+        </div>
+      </div>
+      <div class="flex gap-5 items-start reveal group" style="transition-delay:.2s">
+        <div class="w-12 h-12 rounded-2xl flex items-center justify-center font-display font-bold text-brand-violet flex-shrink-0 glass group-hover:bg-brand-violet/10 transition-colors" style="border-color:rgba(155,93,229,.3)">03</div>
+        <div>
+          <h3 class="font-display font-bold text-lg mb-1.5">Analyze with Graph AI</h3>
+          <p class="text-white/40 text-sm leading-relaxed">Run graph algorithms and GNN inference across the full network in real time — fraud rings, risk paths, anomaly clusters.</p>
+        </div>
+      </div>
+      <div class="flex gap-5 items-start reveal group" style="transition-delay:.28s">
+        <div class="w-12 h-12 rounded-2xl flex items-center justify-center font-display font-bold flex-shrink-0 glass group-hover:bg-white/5 transition-colors" style="color:#c77dff;border-color:rgba(199,125,255,.3)">04</div>
+        <div>
+          <h3 class="font-display font-bold text-lg mb-1.5">Act on Live Intelligence</h3>
+          <p class="text-white/40 text-sm leading-relaxed">Surface insights through dashboards, real-time alerts, and APIs your teams and automated systems already use.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3D Morphing canvas -->
+    <div class="reveal" style="transition-delay:.2s">
+      <div class="relative rounded-3xl overflow-hidden glass holo-card scan-container" style="height:420px;box-shadow:0 0 60px rgba(155,93,229,.12)">
+        <canvas id="morph-canvas"></canvas>
+        <div class="absolute inset-0 flex flex-col items-center justify-center z-10 pointer-events-none">
+          <div class="text-center glass rounded-2xl px-6 py-4 m-4">
+            <div class="text-xs text-white/30 font-mono mb-1 tracking-widest">GRAPH TRAVERSAL ENGINE</div>
+            <div class="font-display font-bold text-2xl grad-text">12,847 nodes</div>
+            <div class="text-white/30 text-xs mt-1">89,234 edges computed</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── ABOUT ────────────────────────────────────────────────────────────── -->
+<section id="about" class="py-24 px-6 max-w-7xl mx-auto">
+  <div class="glass rounded-3xl overflow-hidden relative" style="box-shadow:0 0 80px rgba(79,141,255,.08)">
+    <div class="absolute inset-0 grid-bg opacity-30"></div>
+    <div class="absolute top-0 right-0 w-[500px] h-[500px] rounded-full pointer-events-none" style="background:radial-gradient(circle,rgba(79,141,255,.08),transparent 65%)"></div>
+    <div class="relative z-10 grid lg:grid-cols-2 gap-0">
+      <!-- Text -->
+      <div class="p-12 lg:p-16 reveal">
+        <div class="flex items-center gap-3 mb-6">
+          <div class="w-6 h-px bg-brand-cyan"></div>
+          <span class="text-brand-cyan text-xs font-bold tracking-widest uppercase">About GraphIQ</span>
+        </div>
+        <h2 class="font-display font-black text-4xl lg:text-5xl tracking-tight leading-tight mb-6">
+          Built for the<br/>Complexity of<br/><span class="grad-text">Modern Finance</span>
+        </h2>
+        <p class="text-white/45 leading-relaxed mb-5 font-light">
+          Traditional analytics tools were designed for tables, not networks. GraphIQ was built from the ground up for financial data's true nature — a web of interconnected entities, events, and relationships.
+        </p>
+        <p class="text-white/45 leading-relaxed mb-8 font-light">
+          From systemic risk surveillance to anti-money laundering, our platform gives compliance teams, quants, and data scientists a shared language for understanding the financial system as it actually is.
+        </p>
+        <div class="flex flex-wrap gap-2 mb-8">
+          <span class="glass text-xs px-3.5 py-1.5 rounded-full text-white/50 hover:text-white hover:border-brand-blue/30 transition-colors cursor-default">Fraud Detection</span>
+          <span class="glass text-xs px-3.5 py-1.5 rounded-full text-white/50 hover:text-white transition-colors cursor-default">AML / KYC</span>
+          <span class="glass text-xs px-3.5 py-1.5 rounded-full text-white/50 hover:text-white transition-colors cursor-default">Risk Analytics</span>
+          <span class="glass text-xs px-3.5 py-1.5 rounded-full text-white/50 hover:text-white transition-colors cursor-default">Credit Graph</span>
+          <span class="glass text-xs px-3.5 py-1.5 rounded-full text-white/50 hover:text-white transition-colors cursor-default">RegTech</span>
+          <span class="glass text-xs px-3.5 py-1.5 rounded-full text-white/50 hover:text-white transition-colors cursor-default">Network Finance</span>
+        </div>
+        <button class="btn-shimmer text-white font-bold text-sm px-8 py-3.5 rounded-xl transition-all duration-200 hover:scale-105" style="box-shadow:0 0 30px rgba(79,141,255,.3)">Schedule a Call →</button>
+      </div>
+
+      <!-- Visual / stats grid -->
+      <div class="p-12 lg:p-16 border-l border-white/5 reveal" style="transition-delay:.15s">
+        <div class="grid grid-cols-2 gap-5 h-full content-start">
+          <div class="glass rounded-2xl p-5 hover:border-brand-blue/30 transition-all hover:-translate-y-1 duration-300">
+            <div class="text-3xl mb-3">🏦</div>
+            <div class="font-display font-bold text-2xl text-brand-blue mb-1">340+</div>
+            <div class="text-white/40 text-xs">Global Financial Institutions</div>
+          </div>
+          <div class="glass rounded-2xl p-5 hover:border-brand-cyan/30 transition-all hover:-translate-y-1 duration-300">
+            <div class="text-3xl mb-3">🌐</div>
+            <div class="font-display font-bold text-2xl text-brand-cyan mb-1">42</div>
+            <div class="text-white/40 text-xs">Countries Served</div>
+          </div>
+          <div class="glass rounded-2xl p-5 hover:border-brand-violet/30 transition-all hover:-translate-y-1 duration-300">
+            <div class="text-3xl mb-3">🛡️</div>
+            <div class="font-display font-bold text-2xl text-brand-violet mb-1">$2.4B</div>
+            <div class="text-white/40 text-xs">Fraud Prevented This Year</div>
+          </div>
+          <div class="glass rounded-2xl p-5 hover:border-white/10 transition-all hover:-translate-y-1 duration-300">
+            <div class="text-3xl mb-3">⚡</div>
+            <div class="font-display font-bold text-2xl mb-1" style="color:#c77dff">5x</div>
+            <div class="text-white/40 text-xs">Faster than Legacy Systems</div>
+          </div>
+          <div class="col-span-2 glass rounded-2xl p-5 hover:border-brand-blue/20 transition-all duration-300">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-white/40 text-xs">Monthly Fraud Blocked</span>
+              <span class="text-brand-cyan text-xs">↑ 34%</span>
+            </div>
+            <div class="flex items-end gap-1 h-10">
+              <div class="flex-1 rounded-t" style="height:45%;background:rgba(79,141,255,.4)"></div>
+              <div class="flex-1 rounded-t" style="height:55%;background:rgba(79,141,255,.5)"></div>
+              <div class="flex-1 rounded-t" style="height:40%;background:rgba(79,141,255,.4)"></div>
+              <div class="flex-1 rounded-t" style="height:70%;background:rgba(79,141,255,.6)"></div>
+              <div class="flex-1 rounded-t" style="height:60%;background:rgba(79,141,255,.55)"></div>
+              <div class="flex-1 rounded-t" style="height:85%;background:rgba(79,141,255,.7)"></div>
+              <div class="flex-1 rounded-t" style="height:100%;background:linear-gradient(to top,#4f8dff,#00e5ff);box-shadow:0 0 10px rgba(79,141,255,.5)"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── CTA BAND ─────────────────────────────────────────────────────────── -->
+<div class="px-6 pb-28 max-w-6xl mx-auto reveal">
+  <div class="relative rounded-3xl overflow-hidden text-center py-20 px-8" style="background:linear-gradient(135deg,rgba(79,141,255,.1),rgba(155,93,229,.1));border:1px solid rgba(79,141,255,.2);box-shadow:0 0 80px rgba(79,141,255,.08)">
+    <div class="absolute inset-0" style="background:radial-gradient(ellipse 80% 60% at 50% -20%,rgba(79,141,255,.15),transparent)"></div>
+    <div class="absolute top-0 left-0 right-0 h-px" style="background:linear-gradient(90deg,transparent,rgba(79,141,255,.6),rgba(155,93,229,.6),transparent)"></div>
+    <div class="relative z-10">
+      <div class="text-xs font-bold tracking-widest uppercase text-brand-cyan mb-5 opacity-70">Get Started Today</div>
+      <h2 class="font-display font-black text-4xl lg:text-6xl tracking-tight leading-tight mb-5">
+        Ready to see your data<br/><span class="grad-text">in a new dimension?</span>
+      </h2>
+      <p class="text-white/40 text-lg mb-10 font-light max-w-xl mx-auto">
+        Join 340+ financial institutions using GraphIQ to detect fraud, manage risk, and accelerate decisions.
+      </p>
+      <div class="flex flex-wrap items-center justify-center gap-4">
+        <button class="btn-shimmer text-white font-bold text-base px-10 py-4 rounded-2xl transition-all duration-300 hover:scale-105 hover:-translate-y-1" style="box-shadow:0 0 50px rgba(79,141,255,.4)">🚀 Request Demo</button>
+        <button class="glass text-white font-medium text-base px-8 py-4 rounded-2xl hover:border-brand-blue/30 transition-all duration-300 hover:-translate-y-1">Talk to Sales →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── FOOTER ──────────────────────────────────────────────────────────── -->
+<footer class="border-t border-white/5 px-6 py-10">
+  <div class="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
+    <div class="font-display font-black text-xl"><span class="grad-text">Graph</span><span class="text-white/30 font-light">IQ</span></div>
+    <div class="flex flex-wrap justify-center gap-6 text-sm text-white/30">
+      <a href="#" class="hover:text-white transition-colors">Product</a>
+      <a href="#" class="hover:text-white transition-colors">Docs</a>
+      <a href="#" class="hover:text-white transition-colors">Blog</a>
+      <a href="#" class="hover:text-white transition-colors">Careers</a>
+      <a href="#" class="hover:text-white transition-colors">Privacy</a>
+      <a href="#" class="hover:text-white transition-colors">Security</a>
+    </div>
+    <div class="text-white/20 text-xs">© 2025 GraphIQ Inc. All rights reserved.</div>
+  </div>
+</footer>
+
+<script>
+// ── CUSTOM CURSOR ────────────────────────────────────────
+const cur = document.getElementById('cursor');
+const ring = document.getElementById('cursor-ring');
+let cx=0,cy=0,rx=0,ry=0;
+document.addEventListener('mousemove',e=>{cx=e.clientX;cy=e.clientY});
+function animCursor(){
+  cur.style.left=cx+'px';cur.style.top=cy+'px';
+  rx+=(cx-rx)*0.12;ry+=(cy-ry)*0.12;
+  ring.style.left=rx+'px';ring.style.top=ry+'px';
+  requestAnimationFrame(animCursor);
+}
+animCursor();
+
+// ── HERO CANVAS – NODE GRAPH ──────────────────────────────
+(function(){
+  const canvas=document.getElementById('hero-canvas');
+  const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  renderer.setClearColor(0x000000,0);
+  const scene=new THREE.Scene();
+  const camera=new THREE.PerspectiveCamera(50,1,0.1,1000);
+  camera.position.z=35;
+
+  function resize(){
+    const p=canvas.parentElement;
+    renderer.setSize(p.clientWidth,p.clientHeight,false);
+    camera.aspect=p.clientWidth/p.clientHeight;
+    camera.updateProjectionMatrix();
+  }
+  resize();
+  window.addEventListener('resize',resize);
+
+  // Nodes
+  const N=100,nodes=[],meshes=[];
+  const cols=[0x4f8dff,0x00e5ff,0x9b5de5,0xc77dff,0x60efff];
+  for(let i=0;i<N;i++){
+    const n={
+      x:(Math.random()-.5)*70,y:(Math.random()-.5)*50,z:(Math.random()-.5)*25,
+      vx:(Math.random()-.5)*.016,vy:(Math.random()-.5)*.016,vz:(Math.random()-.5)*.006,
+      color:cols[i%cols.length],size:.08+Math.random()*.28,pulse:Math.random()*Math.PI*2
+    };
+    nodes.push(n);
+    const g=new THREE.SphereGeometry(n.size,10,10);
+    const m=new THREE.MeshBasicMaterial({color:n.color,transparent:true,opacity:.85});
+    const mesh=new THREE.Mesh(g,m);
+    mesh.position.set(n.x,n.y,n.z);
+    scene.add(mesh);
+    meshes.push(mesh);
+  }
+
+  // Edges
+  const EDIST=16,edgeLines=[];
+  const edgeGeo=[];
+  for(let i=0;i<N;i++){
+    for(let j=i+1;j<N;j++){
+      const dx=nodes[i].x-nodes[j].x,dy=nodes[i].y-nodes[j].y,dz=nodes[i].z-nodes[j].z;
+      if(Math.sqrt(dx*dx+dy*dy+dz*dz)<EDIST){
+        const g=new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(nodes[i].x,nodes[i].y,nodes[i].z),
+          new THREE.Vector3(nodes[j].x,nodes[j].y,nodes[j].z)
+        ]);
+        const l=new THREE.Line(g,new THREE.LineBasicMaterial({color:nodes[i].color,transparent:true,opacity:.2}));
+        scene.add(l);
+        edgeLines.push({l,i,j});
+      }
+    }
+  }
+
+  let mx=0,my=0;
+  window.addEventListener('mousemove',e=>{mx=(e.clientX/innerWidth-.5)*2;my=(e.clientY/innerHeight-.5)*2});
+
+  let f=0;
+  function draw(){
+    requestAnimationFrame(draw);
+    f++;
+    nodes.forEach((n,i)=>{
+      n.x+=n.vx;n.y+=n.vy;n.z+=n.vz;n.pulse+=.022;
+      if(Math.abs(n.x)>38)n.vx*=-1;
+      if(Math.abs(n.y)>27)n.vy*=-1;
+      if(Math.abs(n.z)>14)n.vz*=-1;
+      meshes[i].position.set(n.x,n.y,n.z);
+      meshes[i].scale.setScalar(1+Math.sin(n.pulse)*.18);
+      meshes[i].material.opacity=.5+Math.sin(n.pulse)*.3;
+    });
+    if(f%3===0){
+      edgeLines.forEach(({l,i,j})=>{
+        const dx=nodes[i].x-nodes[j].x,dy=nodes[i].y-nodes[j].y,dz=nodes[i].z-nodes[j].z;
+        const d=Math.sqrt(dx*dx+dy*dy+dz*dz);
+        if(d<EDIST){
+          l.geometry.setFromPoints([new THREE.Vector3(nodes[i].x,nodes[i].y,nodes[i].z),new THREE.Vector3(nodes[j].x,nodes[j].y,nodes[j].z)]);
+          l.material.opacity=(1-d/EDIST)*.28;
+          l.visible=true;
+        } else l.visible=false;
+      });
+    }
+    camera.position.x+=(mx*5-camera.position.x)*.025;
+    camera.position.y+=(-my*3-camera.position.y)*.025;
+    camera.lookAt(0,0,0);
+    scene.rotation.y+=.0005;
+    renderer.render(scene,camera);
+  }
+  draw();
+})();
+
+// ── TORUS KNOT CANVAS ────────────────────────────────────
+(function(){
+  const canvas=document.getElementById('torus-canvas');
+  if(!canvas)return;
+  const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  renderer.setClearColor(0x000000,0);
+  const scene=new THREE.Scene();
+  const camera=new THREE.PerspectiveCamera(45,1,0.1,200);
+  camera.position.z=7;
+
+  function resize(){
+    const p=canvas.parentElement;
+    renderer.setSize(p.clientWidth,p.clientHeight,false);
+    camera.aspect=p.clientWidth/p.clientHeight;
+    camera.updateProjectionMatrix();
+  }
+  resize();
+  new ResizeObserver(resize).observe(canvas.parentElement);
+
+  // Torus knot wireframe
+  const torusGeo=new THREE.TorusKnotGeometry(2.2,.5,180,18,2,3);
+  const torusMat=new THREE.MeshBasicMaterial({color:0x4f8dff,wireframe:true,transparent:true,opacity:.25});
+  const torus=new THREE.Mesh(torusGeo,torusMat);
+  scene.add(torus);
+
+  // Solid torus inner
+  const torus2Mat=new THREE.MeshBasicMaterial({color:0x9b5de5,wireframe:true,transparent:true,opacity:.1});
+  const torus2=new THREE.Mesh(new THREE.TorusKnotGeometry(1.6,.3,120,12,3,4),torus2Mat);
+  scene.add(torus2);
+
+  // Floating particles around torus
+  const pts=[];
+  for(let i=0;i<600;i++){
+    const theta=Math.random()*Math.PI*2;
+    const phi=Math.random()*Math.PI*2;
+    const r=2.5+Math.random()*3;
+    pts.push(r*Math.cos(theta)*Math.cos(phi),r*Math.sin(phi),r*Math.sin(theta)*Math.cos(phi));
+  }
+  const pg=new THREE.BufferGeometry();
+  pg.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));
+  const pm=new THREE.PointsMaterial({color:0x00e5ff,size:.04,transparent:true,opacity:.6});
+  const points=new THREE.Points(pg,pm);
+  scene.add(points);
+
+  function draw(){
+    requestAnimationFrame(draw);
+    torus.rotation.x+=.006;torus.rotation.y+=.008;
+    torus2.rotation.x-=.005;torus2.rotation.z+=.006;
+    points.rotation.y+=.002;points.rotation.x+=.001;
+    renderer.render(scene,camera);
+  }
+  draw();
+})();
+
+// ── MORPHING ICOSAHEDRON / ABOUT CANVAS ─────────────────
+(function(){
+  const canvas=document.getElementById('morph-canvas');
+  if(!canvas)return;
+  const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  renderer.setClearColor(0x000000,0);
+  const scene=new THREE.Scene();
+  const camera=new THREE.PerspectiveCamera(50,1,0.1,200);
+  camera.position.z=7;
+
+  function resize(){
+    const p=canvas.parentElement;
+    renderer.setSize(p.clientWidth,p.clientHeight,false);
+    camera.aspect=p.clientWidth/p.clientHeight;
+    camera.updateProjectionMatrix();
+  }
+  resize();
+  new ResizeObserver(resize).observe(canvas.parentElement);
+
+  // Icosahedron wireframe
+  const icoGeo=new THREE.IcosahedronGeometry(2.4,1);
+  const icoMat=new THREE.MeshBasicMaterial({color:0x9b5de5,wireframe:true,transparent:true,opacity:.3});
+  const ico=new THREE.Mesh(icoGeo,icoMat);
+  scene.add(ico);
+
+  // Outer sphere
+  const outerGeo=new THREE.SphereGeometry(3.2,32,32);
+  const outerMat=new THREE.MeshBasicMaterial({color:0x4f8dff,wireframe:true,transparent:true,opacity:.07});
+  const outer=new THREE.Mesh(outerGeo,outerMat);
+  scene.add(outer);
+
+  // Inner octahedron
+  const octGeo=new THREE.OctahedronGeometry(1.4,0);
+  const octMat=new THREE.MeshBasicMaterial({color:0x00e5ff,wireframe:true,transparent:true,opacity:.4});
+  const oct=new THREE.Mesh(octGeo,octMat);
+  scene.add(oct);
+
+  // Ring
+  const ringGeo=new THREE.TorusGeometry(3.5,.015,8,80);
+  const ringMat=new THREE.MeshBasicMaterial({color:0xc77dff,transparent:true,opacity:.4});
+  const ring=new THREE.Mesh(ringGeo,ringMat);
+  ring.rotation.x=Math.PI/3;
+  scene.add(ring);
+
+  // Particles
+  const pp=[];
+  for(let i=0;i<500;i++){
+    const t=Math.random()*Math.PI*2,p=Math.acos(2*Math.random()-1),r=3.8+Math.random()*.8;
+    pp.push(r*Math.sin(p)*Math.cos(t),r*Math.sin(p)*Math.sin(t),r*Math.cos(p));
+  }
+  const ppg=new THREE.BufferGeometry();
+  ppg.setAttribute('position',new THREE.Float32BufferAttribute(pp,3));
+  const pts2=new THREE.Points(ppg,new THREE.PointsMaterial({color:0x4f8dff,size:.035,transparent:true,opacity:.5}));
+  scene.add(pts2);
+
+  let t2=0;
+  function draw(){
+    requestAnimationFrame(draw);
+    t2+=.008;
+    ico.rotation.x+=.007;ico.rotation.y+=.005;ico.rotation.z+=.003;
+    outer.rotation.y-=.002;outer.rotation.z+=.001;
+    oct.rotation.x-=.01;oct.rotation.y+=.008;
+    ring.rotation.z+=.005;ring.rotation.x=Math.PI/3+Math.sin(t2)*.15;
+    pts2.rotation.y+=.003;
+    // Morph icoGeo positions
+    const pos=icoGeo.attributes.position;
+    for(let i=0;i<pos.count;i++){
+      const x0=pos.getX(i),y0=pos.getY(i),z0=pos.getZ(i);
+      const len=Math.sqrt(x0*x0+y0*y0+z0*z0);
+      const s=1+.04*Math.sin(t2*2+i*.4);
+      pos.setXYZ(i,x0/len*2.4*s,y0/len*2.4*s,z0/len*2.4*s);
+    }
+    pos.needsUpdate=true;
+    renderer.render(scene,camera);
+  }
+  draw();
+})();
+
+// ── FLOATING PARTICLE BACKGROUND ────────────────────────
+(function(){
+  const canvas=document.getElementById('particle-canvas');
+  if(!canvas)return;
+  const renderer=new THREE.WebGLRenderer({canvas,antialias:false,alpha:true});
+  renderer.setPixelRatio(1);
+  renderer.setClearColor(0x000000,0);
+  const scene=new THREE.Scene();
+  const camera=new THREE.PerspectiveCamera(60,1,0.1,200);
+  camera.position.z=20;
+
+  function resize(){
+    const p=canvas.parentElement;
+    renderer.setSize(p.clientWidth,p.clientHeight,false);
+    camera.aspect=p.clientWidth/p.clientHeight;
+    camera.updateProjectionMatrix();
+  }
+  resize();
+  new ResizeObserver(resize).observe(canvas.parentElement);
+
+  const ppos=[];
+  for(let i=0;i<1200;i++){
+    ppos.push((Math.random()-.5)*60,(Math.random()-.5)*40,(Math.random()-.5)*20);
+  }
+  const pg2=new THREE.BufferGeometry();
+  pg2.setAttribute('position',new THREE.Float32BufferAttribute(ppos,3));
+  const pts3=new THREE.Points(pg2,new THREE.PointsMaterial({color:0x4f8dff,size:.06,transparent:true,opacity:.35}));
+  scene.add(pts3);
+
+  function draw(){
+    requestAnimationFrame(draw);
+    pts3.rotation.y+=.0006;pts3.rotation.x+=.0003;
+    renderer.render(scene,camera);
+  }
+  draw();
+})();
+
+// ── MINI LIVE CHART ──────────────────────────────────────
+(function(){
+  const canvas=document.getElementById('mini-chart');
+  if(!canvas)return;
+  const ctx=canvas.getContext('2d');
+  const data=Array.from({length:40},()=>20+Math.random()*60);
+  let offset=0;
+  function draw(){
+    requestAnimationFrame(draw);
+    data.push(20+Math.random()*60);data.shift();
+    canvas.width=canvas.offsetWidth;canvas.height=canvas.offsetHeight;
+    const w=canvas.width,h=canvas.height;
+    ctx.clearRect(0,0,w,h);
+    const grad=ctx.createLinearGradient(0,0,0,h);
+    grad.addColorStop(0,'rgba(0,229,255,.3)');
+    grad.addColorStop(1,'rgba(0,229,255,0)');
+    ctx.beginPath();
+    data.forEach((v,i)=>{
+      const x=i/data.length*w,y=h-(v/100)*h;
+      i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+    });
+    ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.closePath();
+    ctx.fillStyle=grad;ctx.fill();
+    ctx.beginPath();
+    data.forEach((v,i)=>{
+      const x=i/data.length*w,y=h-(v/100)*h;
+      i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+    });
+    ctx.strokeStyle='rgba(0,229,255,.8)';ctx.lineWidth=1.5;ctx.stroke();
+    // Live dot
+    const lx=(data.length-1)/data.length*w,ly=h-(data[data.length-1]/100)*h;
+    ctx.beginPath();ctx.arc(lx,ly,3,0,Math.PI*2);
+    ctx.fillStyle='#00e5ff';ctx.fill();
+    ctx.shadowColor='#00e5ff';ctx.shadowBlur=8;ctx.fill();
+  }
+  draw();
+})();
+
+// ── 3D CARD TILT ─────────────────────────────────────────
+document.querySelectorAll('.tilt-card').forEach(card=>{
+  const [r,g,b]=card.dataset.color?.split(',').map(Number)||[79,141,255];
+  card.addEventListener('mousemove',e=>{
+    const rect=card.getBoundingClientRect();
+    const x=(e.clientX-rect.left)/rect.width-.5;
+    const y=(e.clientY-rect.top)/rect.height-.5;
+    card.style.transform=`perspective(800px) rotateY(${x*14}deg) rotateX(${-y*14}deg) scale3d(1.03,1.03,1.03)`;
+    card.style.boxShadow=`${-x*20}px ${-y*20}px 60px rgba(${r},${g},${b},.2), 0 0 40px rgba(${r},${g},${b},.1)`;
+  });
+  card.addEventListener('mouseleave',()=>{
+    card.style.transform='perspective(800px) rotateY(0) rotateX(0) scale3d(1,1,1)';
+    card.style.boxShadow='none';
+  });
+});
+
+// ── SCROLL REVEAL ─────────────────────────────────────────
+const obs=new IntersectionObserver(entries=>{
+  entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');obs.unobserve(e.target)}});
+},{threshold:.1,rootMargin:'0px 0px -50px 0px'});
+document.querySelectorAll('.reveal').forEach(el=>obs.observe(el));
+
+// ── COUNTER ANIMATION ─────────────────────────────────────
+const counterObs=new IntersectionObserver(entries=>{
+  entries.forEach(e=>{
+    if(e.isIntersecting){
+      const el=e.target;
+      const target=parseInt(el.dataset.target);
+      let cur=0;
+      const step=target/60;
+      const t=setInterval(()=>{
+        cur=Math.min(cur+step,target);
+        el.textContent=Math.floor(cur)+(target>=100?'+':'');
+        if(cur>=target)clearInterval(t);
+      },16);
+      counterObs.unobserve(el);
+    }
+  });
+},{threshold:.5});
+document.querySelectorAll('.counter-num').forEach(el=>counterObs.observe(el));
+</script>
+</body>
+</html>
